@@ -7,6 +7,23 @@ const path = require('path');
 dotenv.config();
 
 const app = express();
+const mongoUri = process.env.MONGO_URI;
+
+function validateMongoUri(uri) {
+  if (!uri) {
+    return 'MONGO_URI is missing. Add your MongoDB Atlas connection string in Render environment variables.';
+  }
+
+  if (!uri.startsWith('mongodb://') && !uri.startsWith('mongodb+srv://')) {
+    return 'MONGO_URI must start with mongodb:// or mongodb+srv://.';
+  }
+
+  if (uri.includes('cluster0.mongodb.net')) {
+    return 'MONGO_URI is using the placeholder host cluster0.mongodb.net. Replace it with the full Atlas hostname from the MongoDB "Connect" dialog.';
+  }
+
+  return null;
+}
 
 // Middleware
 app.use(cors());
@@ -43,8 +60,15 @@ app.use((req, res) => {
 });
 
 // Connect to MongoDB
+const mongoUriError = validateMongoUri(mongoUri);
+
+if (mongoUriError) {
+  console.error(`❌ MongoDB configuration error: ${mongoUriError}`);
+  process.exit(1);
+}
+
 mongoose
-  .connect(process.env.MONGO_URI)
+  .connect(mongoUri)
   .then(() => {
     console.log('✅ MongoDB connected successfully');
     const PORT = process.env.PORT || 5000;
